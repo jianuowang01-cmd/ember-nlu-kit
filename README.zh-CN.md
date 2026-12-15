@@ -7,6 +7,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#目录结构)
 [![Static First](https://img.shields.io/badge/hosting-static%20first-orange.svg)](#1-单文件到静态分片的性能优化14-mb--153-kb)
+[![在线试验台](https://img.shields.io/badge/在线体验-NLU试验台-2563eb.svg)](https://jianuowang01-cmd.github.io/ember-nlu-kit/demo/)
+[![交互式架构图](https://img.shields.io/badge/在线查看-五层交互架构图-16a34a.svg)](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)
+
+> **在线体验（GitHub Pages）**：
+> - [交互式 NLU 试验台（`demo/`）](https://jianuowang01-cmd.github.io/ember-nlu-kit/demo/)
+> - [五层交互式架构可视化页（`docs/architecture.html`）](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)
 
 ---
 
@@ -41,29 +47,36 @@
 
 ---
 
-### 2. 零登录浏览器端五层轻量 NLU 架构
+### 2. 零登录浏览器端五层轻量 NLU 架构与完整流程图
 
-直接用浏览器打开 [`docs/architecture.html`](./docs/architecture.html)（零外部依赖，支持中英文切换），可以点击示例问句实时追踪每一层的流转路径：
+你也可以直接在线打开 [五层交互式架构可视化页](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)（或本地打开 [`docs/architecture.html`](./docs/architecture.html)，零外部依赖，支持中英文一键切换），点击示例问句动态高亮每一层流转路径：
 
-```text
-L1  用户输入入口          首页命令栏（@模块、/brief） + 多轮对话流
-         │
-         ▼
-L2  EmberNLU 三层级联     Tier 1：可选边缘/云端 API（Cloudflare Workers AI，POST /api/nlu）
-    （自动无缝降级）        └─► Tier 2A：Chrome 内置本地 AI（Gemini Nano / window.LanguageModel）
-                             └─► Tier 2B：Transformers.js（multilingual-e5-small，首次后本地缓存）
-                               └─► Tier 3：确定性本地规则引擎（0ms 永远先跑，永不宕机）
-         │
-         ▼
-L3  Intent JSON 防火墙   src/schema.js · sanitizePlan()
-                         品牌/渠道标准名归一化 · 排除项优先级强制执行 · 结构化清洗
-         │
-         ▼
-L4  本地确定性知识库      src/lazy-loader.js · /data/*.json + /assets/*
-                         产品 / 历史内容 / 竞品数据按需加载，100% 真实查证零幻觉
-         │
-         ▼
-L5  状态机与交互输出      clarify（全角安全型号澄清） · review（带引用报告卡） · direct / 按需离线导出
+```mermaid
+flowchart TD
+    U["L1 用户输入（命令栏 / 多轮对话）"] --> T3["L2 · Tier 3 本地确定性引擎先跑（0ms）<br/>src/fallback-rules.js<br/>NFKC日期 · 短语否定 · 竞品SKU隔离 · 歧义检测"]
+
+    T3 --> API_CHK{"是否配置了 Tier 1<br/>apiEndpoint？"}
+    API_CHK -->|是| T1["Tier 1 边缘轻量 LLM<br/>functions/api/nlu.js (Workers AI)"]
+    T1 -->|成功| FW
+    T1 -->|超时或失败| GUARD
+
+    API_CHK -->|否 - 纯静态默认| GUARD{"确定性守卫：<br/>已命中明确型号/品牌/<br/>日期/排除/澄清？"}
+    GUARD -->|是 - 精确查询防污染| FW["L3 统一 Intent JSON 防火墙<br/>src/schema.js · sanitizePlan()<br/>品牌渠道归一化 · 排除项优先剔除"]
+    GUARD -->|否 - 开放式口语| T2A["Tier 2A Chrome 内置 AI<br/>Gemini Nano (0 下载)"]
+
+    T2A -->|成功| FW
+    T2A -->|不可用| T2B["Tier 2B 浏览器语义路由<br/>Transformers.js (e5-small)<br/>受 2500ms 超时预算保护"]
+    T2B -->|命中意图| FW
+    T2B -->|超时或低置信度| FW
+
+    FW --> CLR_CHK{"存在模糊简称<br/>unclear（如 500 / ５００）？"}
+    CLR_CHK -->|是| CLR["L5 clarify 澄清分支<br/>弹出候选按钮 → replaceUnclearToken()<br/>NFKC 安全替换后重查"]
+    CLR --> T3
+
+    CLR_CHK -->|否| LAZY["L4 按需分片数据层<br/>src/lazy-loader.js · getTable()<br/>首次查询才拉取 /data/*.json 并缓存"]
+    LAZY --> OUT["L5 确定性结果输出<br/>catalog / content / competitor<br/>零幻觉 · 带原文引用"]
+
+    OUT -.->|仅用户点击下载时触发| OFF["按需离线打包<br/>buildOfflineHtml()<br/>前端实时拼装单文件 HTML 导出"]
 ```
 
 ---

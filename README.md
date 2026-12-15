@@ -7,6 +7,12 @@ English | [简体中文](./README.zh-CN.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Zero Runtime Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#repository-structure)
 [![Static First](https://img.shields.io/badge/hosting-static%20first-orange.svg)](#1-single-file-to-static-chunked-architecture-14-mb--153-kb)
+[![Live Demo](https://img.shields.io/badge/Live-Playground-2563eb.svg)](https://jianuowang01-cmd.github.io/ember-nlu-kit/demo/)
+[![Architecture Diagram](https://img.shields.io/badge/Interactive-Architecture-16a34a.svg)](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)
+
+> **Try Online (GitHub Pages)**:
+> - [Interactive NLU Playground (`demo/`)](https://jianuowang01-cmd.github.io/ember-nlu-kit/demo/)
+> - [Interactive 5-Layer Architecture Visualizer (`docs/architecture.html`)](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)
 
 ---
 
@@ -41,29 +47,36 @@ Moving from an all-in-one HTML prototype to a production static site without int
 
 ---
 
-### 2. Zero-Login Browser-Native 5-Layer Architecture
+### 2. Zero-Login Browser-Native 5-Layer Architecture & End-to-End Flowchart
 
-Open [`docs/architecture.html`](./docs/architecture.html) in any browser for an interactive, zero-dependency 5-layer diagram with clickable query traces and module inspector.
+Explore the interactive version online at [Interactive 5-Layer Architecture Visualizer](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html) (or open [`docs/architecture.html`](./docs/architecture.html) locally — zero CDN dependencies, EN/ZH toggle).
 
-```text
-L1  User Input           Command Bar (@module, /brief)  +  Multi-Turn Chat
-         │
-         ▼
-L2  EmberNLU Cascade     Tier 1: Optional Edge API (Cloudflare Workers AI, POST /api/nlu)
-    (Auto-Fallback)        └─► Tier 2A: Chrome Built-in AI (Gemini Nano / window.LanguageModel)
-                             └─► Tier 2B: Transformers.js (multilingual-e5-small, browser-cached)
-                               └─► Tier 3: Deterministic Local Rules (0ms, always runs first!)
-         │
-         ▼
-L3  Intent JSON Firewall src/schema.js · sanitizePlan()
-                         Canonical brands/channels · Exclusion precedence · Strict schema
-         │
-         ▼
-L4  Grounded Data Layer  src/lazy-loader.js · /data/*.json + /assets/*
-                         Deterministic catalog / content / competitor retrieval (0% hallucination)
-         │
-         ▼
-L5  State Machine UI     clarify (NFKC-safe SKU pick) · review (cited card) · direct / offline export
+```mermaid
+flowchart TD
+    U["L1 User Input (Command Bar / Multi-Turn Chat)"] --> T3["L2 · Tier 3 Deterministic Local Engine First (0ms)<br/>src/fallback-rules.js<br/>NFKC Dates · Phrase Negation · Rival SKU Isolation · Clarify Check"]
+
+    T3 --> API_CHK{"Is Tier 1 apiEndpoint<br/>configured?"}
+    API_CHK -->|Yes| T1["Tier 1 Edge Lightweight LLM<br/>functions/api/nlu.js (Workers AI)"]
+    T1 -->|OK| FW
+    T1 -->|Timeout or Fallback| GUARD
+
+    API_CHK -->|No - Static Default| GUARD{"Authoritative Guard:<br/>Explicit SKU, Brand, Date,<br/>Exclusion, or Clarify hit?"}
+    GUARD -->|Yes - Scoped Lookup| FW["L3 Unified Intent JSON Firewall<br/>src/schema.js · sanitizePlan()<br/>Canonical Brand/Channel · Exclusion Precedence"]
+    GUARD -->|No - Colloquial Query| T2A["Tier 2A Chrome Built-in AI<br/>Gemini Nano (Zero Download)"]
+
+    T2A -->|OK| FW
+    T2A -->|Unavailable| T2B["Tier 2B Browser Semantic Router<br/>Transformers.js (e5-small)<br/>Bounded by 2500ms Timeout Budget"]
+    T2B -->|Intent Hit| FW
+    T2B -->|Timeout or Low Confidence| FW
+
+    FW --> CLR_CHK{"Ambiguous shorthand<br/>in unclear (e.g. 500 / ５００)?"}
+    CLR_CHK -->|Yes| CLR["L5 clarify Branch<br/>Candidate Buttons -> replaceUnclearToken()<br/>NFKC-Safe Replacement & Re-Query"]
+    CLR --> T3
+
+    CLR_CHK -->|No| LAZY["L4 Lazy Chunked Data Layer<br/>src/lazy-loader.js · getTable()<br/>Fetch /data/*.json On First Query & Cache"]
+    LAZY --> OUT["L5 Grounded Deterministic Output<br/>catalog / content / competitor<br/>Zero Hallucination · Source Citations"]
+
+    OUT -.->|Triggered Only On Download Click| OFF["On-Demand Offline Export<br/>buildOfflineHtml()<br/>Assemble Standalone HTML Blob In-Browser"]
 ```
 
 ---
