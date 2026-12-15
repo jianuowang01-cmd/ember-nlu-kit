@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ember NLU — Live Interactive Playground</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0;
+      --text: #0f172a; --muted: #64748b; --primary: #2563eb;
+      --code-bg: #0f172a; --code-fg: #e2e8f0; --ok: #16a34a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120; --card: #111827; --border: #1f2937;
+        --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6;
+        --code-bg: #020617; --code-fg: #cbd5e1; --ok: #22c55e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 28px 18px 48px; display: flex; flex-direction: column; gap: 16px; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { margin: 0; font-size: 13.5px; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input[type="text"] {
+      flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    button {
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.chip { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+    button:hover { border-color: var(--primary); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    pre {
+      margin: 0; padding: 12px; border-radius: 10px; background: var(--code-bg); color: var(--code-fg);
+      font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; max-height: 420px;
+    }
+    .hit { padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); margin-top: 8px; font-size: 13px; }
+    .hit .tag { font-size: 11px; font-family: monospace; color: var(--primary); font-weight: 700; }
+    .warn { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); margin-bottom: 10px; font-size: 13px; }
+    .meta { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <h1>Ember NLU Playground (Fictional NovaGear Domain)</h1>
+      <p class="sub">
+        Zero-login, zero-build browser demo. Serve the repo with any static server (e.g. <code>python3 -m http.server</code>) and test bilingual queries below.
+        Also see the <a href="../docs/architecture.html" style="color:var(--primary)">5-Layer Interactive Architecture Diagram</a>.
+      </p>
+    </div>
+
+    <section class="card">
+      <form id="form" class="row">
+        <input id="q" type="text" placeholder="Try: NX500P creator brief / 2026年2月视频 / no video NX500P / ５００" />
+        <button class="primary" type="submit">Parse Query</button>
+      </form>
+      <div class="row" style="margin-top:10px" id="presets"></div>
+      <div class="meta" style="margin-top:8px" id="status">Ready · Tier 3 deterministic engine active (0ms)</div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <strong style="font-size:14px">Structured Intent JSON (L3 Firewall Output)</strong>
+        <pre id="jsonOut" style="margin-top:10px">{}</pre>
+      </section>
+
+      <section class="card">
+        <strong style="font-size:14px">Deterministic Lookup Result (L4 Grounded Data)</strong>
+        <div id="clarifyBox" style="margin-top:10px"></div>
+        <div id="resultsOut" style="margin-top:6px" class="meta">Run a query to inspect matched records.</div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createEmberNLU } from "../src/ember-nlu.js";
+    import { DEMO_DOMAIN } from "../examples/demo-domain.js";
+
+    const nlu = createEmberNLU({
+      domain: DEMO_DOMAIN,
+      config: { enableBrowserSemantic: false } // Instant deterministic demo; flip to true to try Transformers.js
+    });
+
+    const PRESETS = [
+      "/brief NX500P camping",
+      "Peak-Line report",
+      "2026年2月视频",
+      "ApexSound Aero E-420",
+      "no video NX500P",
+      "５００",
+      "近 7 天竞品动态 不要 Peak-Line"
+    ];
+
+    const input = document.getElementById("q");
+    const jsonOut = document.getElementById("jsonOut");
+    const resultsOut = document.getElementById("resultsOut");
+    const clarifyBox = document.getElementById("clarifyBox");
+    const statusEl = document.getElementById("status");
+    const presetsEl = document.getElementById("presets");
+
+    function runLookup(plan) {
+      const hits = [];
+      if (plan.catalog) {
+        for (const item of DEMO_DOMAIN.sampleRecords.catalog) {
+          if (plan.models.length && !plan.models.includes(item.sku)) continue;
+          if (plan.excluded.sku.includes(item.sku)) continue;
+          hits.push({ group: "catalog", title: `${item.sku} · ${item.title} (${item.price})`, detail: item.highlights });
+        }
+      }
+      if (plan.content) {
+        for (const item of DEMO_DOMAIN.sampleRecords.content) {
+          if (plan.models.length && !plan.models.includes(item.sku)) continue;
+          if (plan.channels.length && !plan.channels.includes(item.channel)) continue;
+          if (plan.excluded.channel.includes(item.channel)) continue;
+          if (plan.blockedVideo && item.type === "video") continue;
+          if (plan.video && item.type !== "video") continue;
+          if (plan.range && (item.date < plan.range[0] || item.date > plan.range[1])) continue;
+          hits.push({ group: "content", title: `${item.title} [${item.channel} · ${item.date}]`, detail: `SKU: ${item.sku} · Type: ${item.type}` });
+        }
+      }
+      if (plan.competitor) {
+        for (const item of DEMO_DOMAIN.sampleRecords.competitor) {
+          if (plan.brands.length && !plan.brands.includes(item.brand)) continue;
+          if (plan.excluded.brand.includes(item.brand)) continue;
+          if (plan.range && (item.date < plan.range[0] || item.date > plan.range[1])) continue;
+          hits.push({ group: "competitor", title: `${item.brand}: ${item.title}`, detail: `${item.channel} · ${item.date}` });
+        }
+      }
+      return hits;
+    }
+
+    async function execute(query) {
+      input.value = query;
+      const t0 = performance.now();
+      const plan = await nlu.parse(query);
+      const ms = (performance.now() - t0).toFixed(2);
+      statusEl.textContent = `Engine: ${plan.engine} · ${ms}ms · Active agents: ${plan.agents.join(", ") || "none"}`;
+      jsonOut.textContent = JSON.stringify(plan, null, 2);
+
+      clarifyBox.innerHTML = "";
+      if (plan.unclear.length) {
+        const u = plan.unclear[0];
+        const box = document.createElement("div");
+        box.className = "warn";
+        box.innerHTML = `<div>Ambiguous shorthand <strong>${u.raw}</strong>. Did you mean:</div>`;
+        const row = document.createElement("div");
+        row.className = "row";
+        row.style.marginTop = "8px";
+        u.matches.forEach((sku) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip";
+          btn.textContent = sku;
+          btn.onclick = () => execute(nlu.replaceUnclearToken(query, u.raw, sku));
+          row.appendChild(btn);
+        });
+        box.appendChild(row);
+        clarifyBox.appendChild(box);
+      }
+
+      const hits = runLookup(plan);
+      if (!hits.length) {
+        resultsOut.innerHTML = `<div class="meta">No mock rows matched this exact filter combination.</div>`;
+        return;
+      }
+      resultsOut.innerHTML = hits
+        .map((h) => `<div class="hit"><div class="tag">${h.group.toUpperCase()}</div><strong>${h.title}</strong><div class="meta">${h.detail}</div></div>`)
+        .join("");
+    }
+
+    PRESETS.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.textContent = p;
+      btn.onclick = () => execute(p);
+      presetsEl.appendChild(btn);
+    });
+
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (input.value.trim()) execute(input.value.trim());
+    });
+
+    execute(PRESETS[0]);
+  </script>
+</body>
+</html>

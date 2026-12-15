@@ -1,0 +1,20 @@
+{
+  "name": "ember-nlu-kit",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Zero-login, static-first 5-layer lightweight NLU & chunked workspace architecture for browser-native AI tools.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node tests/run-tests.mjs"
+  },
+  "keywords": [
+    "nlu",
+    "browser-ai",
+    "static-site",
+    "transformers-js",
+    "chrome-built-in-ai",
+    "intent-routing",
+    "zero-hallucination",
+    "edge-ai"
+  ]
+}

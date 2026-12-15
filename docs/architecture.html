@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ember NLU — 5-Layer Browser-Native Architecture</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --secondary: #f1f5f9;
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --secondary: #1e293b;
+        --code-bg: #020617;
+        --code-fg: #cbd5e1;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1024px; margin: 0 auto; padding: 24px 18px 48px; display: flex; flex-direction: column; gap: 18px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--primary); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--success); display: inline-block; }
+    h1 { margin: 4px 0; font-size: 24px; letter-spacing: -0.02em; }
+    .sub { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 680px; }
+    .sub strong { color: var(--text); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge, .btn {
+      font-size: 12px; padding: 6px 11px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+    }
+    .btn { cursor: pointer; font-weight: 600; transition: border-color 140ms, background 140ms, color 140ms; }
+    .btn:hover { border-color: var(--primary); }
+    .btn.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .layer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .layer-title { display: flex; align-items: center; gap: 8px; }
+    .tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: var(--secondary); color: var(--text);
+    }
+    .tag.primary { background: var(--primary); color: var(--primary-fg); }
+    h2 { margin: 0; font-size: 15px; }
+    .meta { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .grid { display: grid; gap: 10px; }
+    .cols-2 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .cols-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .cols-4 { grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); }
+    .cols-5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .node {
+      text-align: left; width: 100%; padding: 12px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      cursor: pointer; transition: border-color 160ms, box-shadow 160ms, transform 160ms, opacity 160ms;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .node:hover { transform: translateY(-1px); border-color: var(--primary); }
+    .node.dashed { border-style: dashed; }
+    .node.primary-tier { border: 2px solid var(--success); }
+    .node.active {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 28%, transparent);
+    }
+    .node.dim { opacity: 0.42; }
+    .node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+    .node-desc { font-size: 12px; color: var(--muted); }
+    .pill {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--secondary); color: var(--muted); font-weight: 600;
+    }
+    .pill.ok { color: var(--success); }
+    .pill.warn { color: var(--warning); }
+    .arrow { text-align: center; color: var(--muted); font-size: 18px; line-height: 1; user-select: none; }
+    .examples { display: flex; flex-wrap: wrap; gap: 8px; }
+    .trace {
+      padding: 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+      font-size: 13px; display: none; flex-direction: column; gap: 4px;
+    }
+    .trace.show { display: flex; }
+    pre {
+      margin: 0; padding: 12px; border-radius: 8px; background: var(--code-bg); color: var(--code-fg);
+      font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto;
+    }
+    .mini-step {
+      padding: 8px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); font-size: 12px;
+    }
+    .mini-step b { display: block; margin-bottom: 2px; }
+    .mini-step span { color: var(--muted); font-size: 11.5px; }
+    .inspector-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .inspector-body { margin: 0; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow"><span class="dot"></span> <span id="i-eyebrow">Ember NLU Kit · Open Architecture</span></div>
+        <h1 id="i-title">5-Layer Zero-Login Lightweight NLU Architecture</h1>
+        <p class="sub" id="i-sub"></p>
+      </div>
+      <div class="toolbar">
+        <button id="langBtn" class="btn" type="button">中文 / EN</button>
+        <button id="resetBtn" class="btn" type="button">Reset View</button>
+      </div>
+    </header>
+
+    <!-- Example Query Tracer -->
+    <section class="card">
+      <div class="layer-head">
+        <strong style="font-size:13px" id="i-try">Click any sample query to trace its path across all 5 layers:</strong>
+      </div>
+      <div id="exampleBar" class="examples"></div>
+      <div id="traceBox" class="trace"></div>
+    </section>
+
+    <!-- L1 -->
+    <section class="card">
+      <div class="layer-head">
+        <div class="layer-title"><span class="tag">L1</span><h2 id="i-l1">User Input Entrypoints</h2></div>
+        <span class="meta">app shell · command bar / multi-turn chat</span>
+      </div>
+      <div class="grid cols-2">
+        <button type="button" class="node" data-node="input-cmd">
+          <div class="node-top"><span data-t="cmdTitle">Command Bar</span></div>
+          <div class="node-desc" data-t="cmdDesc">Natural language, @agent mentions, and /brief commands routed to EmberNLU.</div>
+        </button>
+        <button type="button" class="node" data-node="input-chat">
+          <div class="node-top"><span data-t="chatTitle">Multi-Turn Conversation</span></div>
+          <div class="node-desc" data-t="chatDesc">Context follow-ups ("summarize this"), scope edits, and interactive SKU clarification.</div>
+        </button>
+      </div>
+    </section>
+
+    <div class="arrow">↓</div>
+
+    <!-- L2 -->
+    <section class="card">
+      <div class="layer-head">
+        <div class="layer-title"><span class="tag primary">L2</span><h2 id="i-l2">3-Tier Progressive NLU Cascade (Auto-Fallback)</h2></div>
+        <span class="meta">src/ember-nlu.js · config.js</span>
+      </div>
+      <div class="grid cols-3">
+        <button type="button" class="node dashed" data-node="tier1">
+          <div class="node-top"><span>Tier 1 · Edge / API</span><span class="pill" data-t="t1Pill">Optional</span></div>
+          <div class="node-desc" data-t="t1Desc">Cloudflare Workers AI (Llama-3.2-3B) or internal gateway via POST /api/nlu.</div>
+          <div class="meta">functions/api/nlu.js</div>
+        </button>
+        <button type="button" class="node" data-node="tier2">
+          <div class="node-top"><span>Tier 2 · Browser AI</span><span class="pill warn" data-t="t2Pill">On-Demand</span></div>
+          <div class="node-desc" data-t="t2Desc">Chrome Built-in AI (Gemini Nano) -> Transformers.js (multilingual-e5-small).</div>
+          <div class="meta">src/semantic-router.js</div>
+        </button>
+        <button type="button" class="node primary-tier" data-node="tier3">
+          <div class="node-top"><span>Tier 3 · Local Rules</span><span class="pill ok" data-t="t3Pill">0ms Primary</span></div>
+          <div class="node-desc" data-t="t3Desc">Deterministic bilingual parser: dates, negation, SKU isolation, clarify detection.</div>
+          <div class="meta">src/fallback-rules.js</div>
+        </button>
+      </div>
+      <div class="grid cols-5">
+        <div class="mini-step"><b data-t="p1t">1. NFKC & Dates</b><span data-t="p1d">2026年2月 / last 7 days</span></div>
+        <div class="mini-step"><b data-t="p2t">2. Negation Split</b><span data-t="p2d">no / without / 不要</span></div>
+        <div class="mini-step"><b data-t="p3t">3. Rival Isolation</b><span data-t="p3d">Own vs rival SKUs</span></div>
+        <div class="mini-step"><b data-t="p4t">4. Clarify Guard</b><span data-t="p4d">Ambiguous shorthand</span></div>
+        <div class="mini-step"><b data-t="p5t">5. Multi-Agent Route</b><span data-t="p5d">/brief & intent flags</span></div>
+      </div>
+    </section>
+
+    <div class="arrow">↓</div>
+
+    <!-- L3 -->
+    <section class="card">
+      <div class="layer-head">
+        <div class="layer-title"><span class="tag">L3</span><h2 id="i-l3">Unified Intent JSON Firewall</h2></div>
+        <span class="meta">src/schema.js · sanitizePlan()</span>
+      </div>
+      <button type="button" class="node" data-node="schema">
+        <pre id="jsonPreview">{
+  "engine": "fallback-rules",
+  "agents": ["catalog", "content", "hooks", "storyboard"],
+  "models": ["NX500P"],
+  "brands": [],
+  "channels": [],
+  "exclude": { "brands": [], "channels": [], "models": [], "video": false },
+  "dateRange": null,
+  "brief": true,
+  "unclear": []
+}</pre>
+      </button>
+    </section>
+
+    <div class="arrow">↓</div>
+
+    <!-- L4 -->
+    <section class="card">
+      <div class="layer-head">
+        <div class="layer-title"><span class="tag">L4</span><h2 id="i-l4">Deterministic Grounded Data & Lazy Chunks</h2></div>
+        <span class="meta">src/lazy-loader.js · /data/*.json</span>
+      </div>
+      <div class="grid cols-4">
+        <button type="button" class="node" data-node="agent-catalog">
+          <div class="node-top"><span>catalog</span><span class="pill">Lazy JSON</span></div>
+          <div class="node-desc" data-t="a1Desc">Product catalog, specs, pricing, and exact SKU lookup.</div>
+        </button>
+        <button type="button" class="node" data-node="agent-content">
+          <div class="node-top"><span>content</span><span class="pill">Lazy JSON</span></div>
+          <div class="node-desc" data-t="a2Desc">Historical social posts, videos, articles + lazy cover thumbnails.</div>
+        </button>
+        <button type="button" class="node" data-node="agent-competitor">
+          <div class="node-top"><span>competitor</span><span class="pill">Normalized</span></div>
+          <div class="node-desc" data-t="a3Desc">Competitor radar filtered by canonical brand & exclusion rules.</div>
+        </button>
+        <button type="button" class="node" data-node="agent-creative">
+          <div class="node-top"><span>hooks / storyboard</span><span class="pill">Templates</span></div>
+          <div class="node-desc" data-t="a4Desc">Creative hooks, filming storyboards, operational templates & analytics.</div>
+        </button>
+      </div>
+    </section>
+
+    <div class="arrow">↓</div>
+
+    <!-- L5 -->
+    <section class="card">
+      <div class="layer-head">
+        <div class="layer-title"><span class="tag">L5</span><h2 id="i-l5">State Machine & Interactive Report Output</h2></div>
+        <span class="meta">clarify · review · direct / offline export</span>
+      </div>
+      <div class="grid cols-3">
+        <button type="button" class="node" data-node="ui-clarify">
+          <div class="node-top"><span data-t="u1t">clarify Branch</span></div>
+          <div class="node-desc" data-t="u1d">Prompts candidate buttons on ambiguous shorthand (e.g. 500 / ５００) with NFKC-safe replacement.</div>
+        </button>
+        <button type="button" class="node" data-node="ui-report">
+          <div class="node-top"><span data-t="u2t">review Report Card</span></div>
+          <div class="node-desc" data-t="u2d">Grouped verified evidence, clickable source citations, gap warnings, and follow-up actions.</div>
+        </button>
+        <button type="button" class="node" data-node="ui-direct">
+          <div class="node-top"><span data-t="u3t">direct / Offline Export</span></div>
+          <div class="node-desc" data-t="u3d">Instant scoped views plus on-demand standalone HTML bundling only when clicked.</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Inspector -->
+    <section class="card">
+      <div class="inspector-title">
+        <strong id="inspTitle" style="font-size:14px"></strong>
+        <span id="inspTag" class="meta">Architecture Overview</span>
+      </div>
+      <p id="inspBody" class="inspector-body"></p>
+    </section>
+  </div>
+
+  <script>
+    const COPY = {
+      en: {
+        eyebrow: "Ember NLU Kit · Open Architecture",
+        title: "5-Layer Zero-Login Lightweight NLU Architecture",
+        sub: "Core principle: <strong>lightweight NLU only translates natural language into a strict Intent JSON</strong>. Every factual lookup runs against deterministic local JSON chunks — zero login, zero hallucination, instant first paint.",
+        reset: "Reset View",
+        tryLabel: "Click any sample query (fictional NovaGear domain) to trace its path across all 5 layers:",
+        l1: "User Input Entrypoints",
+        l2: "3-Tier Progressive NLU Cascade (Auto-Fallback)",
+        l3: "Unified Intent JSON Firewall",
+        l4: "Deterministic Grounded Data & Lazy Chunks",
+        l5: "State Machine & Interactive Report Output",
+        cmdTitle: "Command Bar",
+        cmdDesc: "Natural language, @agent mentions, and /brief commands routed to EmberNLU.",
+        chatTitle: "Multi-Turn Conversation",
+        chatDesc: "Context follow-ups (\"summarize this\"), scope edits, and interactive SKU clarification.",
+        t1Pill: "Optional",
+        t1Desc: "Cloudflare Workers AI (Llama-3.2-3B) or internal gateway via POST /api/nlu.",
+        t2Pill: "On-Demand",
+        t2Desc: "Chrome Built-in AI (Gemini Nano) -> Transformers.js (multilingual-e5-small).",
+        t3Pill: "0ms Primary",
+        t3Desc: "Deterministic bilingual parser: dates, negation, SKU isolation, clarify detection.",
+        p1t: "1. NFKC & Dates", p1d: "2026年2月 / last 7 days",
+        p2t: "2. Negation Split", p2d: "no / without / 不要",
+        p3t: "3. Rival Isolation", p3d: "Own vs rival SKUs",
+        p4t: "4. Clarify Guard", p4d: "Ambiguous shorthand",
+        p5t: "5. Multi-Agent Route", p5d: "/brief & intent flags",
+        a1Desc: "Product catalog, specs, pricing, and exact SKU lookup.",
+        a2Desc: "Historical social posts, videos, articles + lazy cover thumbnails.",
+        a3Desc: "Competitor radar filtered by canonical brand & exclusion rules.",
+        a4Desc: "Creative hooks, filming storyboards, operational templates & analytics.",
+        u1t: "clarify Branch",
+        u1d: "Prompts candidate buttons on ambiguous shorthand (e.g. 500 / ５００) with NFKC-safe replacement.",
+        u2t: "review Report Card",
+        u2d: "Grouped verified evidence, clickable source citations, gap warnings, and follow-up actions.",
+        u3t: "direct / Offline Export",
+        u3d: "Instant scoped views plus on-demand standalone HTML bundling only when clicked.",
+        defaultInspTitle: "Module Inspector (Click any card above)",
+        defaultInspBody: "Instead of letting a black-box LLM invent product specs or URLs, Ember NLU decouples language understanding (Tier 1/2/3 -> Intent JSON) from deterministic data retrieval (lazy-loaded static JSON chunks). It stays fast on first paint and works completely offline.",
+        tracePrefix: "Active Trace: "
+      },
+      zh: {
+        eyebrow: "Ember NLU Kit · 开源架构参考",
+        title: "五层免登录轻量 NLU 与静态分片架构",
+        sub: "核心原则：<strong>轻量模型只负责「听懂意图 → 输出严格 Intent JSON」</strong>，所有真实查库都走本地确定性分片数据，做到免登录、零幻觉、首屏秒开、可平滑升级。",
+        reset: "显示全景",
+        tryLabel: "点击下方虚构示例问句（NovaGear 示例域），实时查看它在五层架构中的执行路径：",
+        l1: "用户输入入口",
+        l2: "三层渐进式轻量 NLU（自动降级）",
+        l3: "统一 Intent JSON 防火墙",
+        l4: "本地确定性知识库与按需分片加载",
+        l5: "状态机与交互式报告输出",
+        cmdTitle: "首页命令栏",
+        cmdDesc: "支持自然语言、@指定模块、/brief 快捷指令，统一路由给 EmberNLU。",
+        chatTitle: "多轮对话流",
+        chatDesc: "支持上下文追问（如“帮我总结一下”）、范围修改与交互式型号澄清。",
+        t1Pill: "可选升级",
+        t1Desc: "Cloudflare Workers AI（Llama-3.2-3B）或企业内部网关（POST /api/nlu）。",
+        t2Pill: "按需增强",
+        t2Desc: "优先 Chrome 内置 AI（Gemini Nano）→ 降级至 Transformers.js (e5-small)。",
+        t3Pill: "0ms 主力",
+        t3Desc: "纯本地确定性双语引擎：日期解析、否定拆分、竞品隔离、歧义检测。",
+        p1t: "1. NFKC & 日期", p1d: "2026年2月 / 近 7 天",
+        p2t: "2. 短语级否定", p2d: "不要 / without / no",
+        p3t: "3. 竞品 SKU 隔离", p3d: "本品与竞品零冲突",
+        p4t: "4. 歧义澄清守卫", p4d: "仅对真实缩略型号触发",
+        p5t: "5. 多模块路由", p5d: "/brief 与意图标记",
+        a1Desc: "产品目录、参数规格、售价与精准型号检索（按需加载 JSON）。",
+        a2Desc: "历史社媒帖子、视频、文章 + 封面图原生懒加载。",
+        a3Desc: "竞品雷达，基于标准品牌归一化与排除条件过滤。",
+        a4Desc: "开场钩子、拍摄分镜、模板规范与工作台用量统计。",
+        u1t: "clarify · 型号澄清分支",
+        u1d: "遇到 500 / ５００ 等模糊简称时弹出候选按钮，点击后全角安全替换重查。",
+        u2t: "review · 综合报告卡片",
+        u2d: "分组展示核验后的真实条目、原文来源链接、缺口提示与深挖操作。",
+        u3t: "direct / 按需离线导出",
+        u3d: "单模块直达展示，仅在点击下载时动态组装完整离线 HTML，不拖慢首屏。",
+        defaultInspTitle: "模块说明（点击上方任意卡片查看详情）",
+        defaultInspBody: "这套架构把“语言理解”与“事实检索”彻底解耦：EmberNLU 把口语拆解为受 Schema 校验的 Intent JSON，下游各模块再去按需加载的静态 JSON 分片中查证真实数据，既零幻觉又免后端运维。",
+        tracePrefix: "实测链路："
+      }
+    };
+
+    const NODE_INFO = {
+      "input-cmd": {
+        en: ["Command Bar", "L1 · Entry", "Accepts free-form bilingual queries, @module targeting, and slash commands like /brief."],
+        zh: ["首页命令栏", "L1 · 入口", "接收中英文自然语言、@模块指定及 /brief 等快捷指令，统一转发给 EmberNLU。"]
+      },
+      "input-chat": {
+        en: ["Multi-Turn Conversation", "L1 · Context", "Handles follow-ups ('summarize these'), scope edits, and one-click clarification buttons."],
+        zh: ["多轮对话流", "L1 · 上下文", "支持“帮我总结一下”等上下文追问、范围编辑和点击澄清按钮重查。"]
+      },
+      "tier1": {
+        en: ["Tier 1 · Edge / API (Optional)", "functions/api/nlu.js", "Disabled by default (apiEndpoint: ''). Point it to Cloudflare Pages Functions or an internal gateway anytime without changing UI code."],
+        zh: ["Tier 1 · 云端/边缘 API（可选槽位）", "functions/api/nlu.js", "默认关闭（apiEndpoint 为空），零外部依赖。后续只需配置一行接口地址即可接入 Cloudflare Workers AI 或企业网关，前端业务零改动。"]
+      },
+      "tier2": {
+        en: ["Tier 2 · Browser-Native AI", "src/semantic-router.js", "Probes Chrome Built-in AI (Gemini Nano) first, then falls back to Transformers.js (multilingual-e5-small) on demand with a strict latency budget."],
+        zh: ["Tier 2 · 浏览器端免登录语义模型", "src/semantic-router.js", "优先探测 Chrome 内置 AI（Gemini Nano），否则按需加载开源 Transformers.js 多语言模型，并由严格超时预算保护，绝不卡死首屏。"]
+      },
+      "tier3": {
+        en: ["Tier 3 · Deterministic Local Engine", "src/fallback-rules.js · 0ms", "Always runs first in 0ms offline. Handles NFKC normalization, bilingual dates, phrase-level negation, rival SKU isolation, and ambiguity guards."],
+        zh: ["Tier 3 · 本地确定性引擎（主力）", "src/fallback-rules.js · 0ms", "永远优先 0ms 本地执行，负责全角归一化、中英日期、短语级否定、竞品 SKU 隔离与歧义检测，永不宕机。"]
+      },
+      "schema": {
+        en: ["Unified Intent JSON Firewall", "src/schema.js", "Sanitizes output from every tier into one strict schema, normalizes brand/channel aliases, and enforces exclusion precedence."],
+        zh: ["统一 Intent JSON 防火墙", "src/schema.js", "将任意层引擎的输出清洗为固定结构，统一品牌和渠道标准名（如 Peak-Line → PeakLine），自动剔除被排除的冲突项。"]
+      },
+      "agent-catalog": {
+        en: ["catalog · Product Specs", "Lazy JSON Chunk", "Loaded on demand via src/lazy-loader.js so initial HTML stays tiny (<200 KB)."],
+        zh: ["catalog · 产品规格库", "按需 JSON 分片", "通过 src/lazy-loader.js 在首次查询时拉取并缓存，避免把大数据集内联进首页 HTML。"]
+      },
+      "agent-content": {
+        en: ["content · Historical Media", "Lazy JSON + Lazy Images", "Separates media metadata into /data/content.json and uses native loading='lazy' for cover thumbnails."],
+        zh: ["content · 历史内容库", "JSON 分片 + 封面懒加载", "将历史素材拆出为独立 JSON，封面图改为外部静态文件 + loading='lazy' 按需加载。"]
+      },
+      "agent-competitor": {
+        en: ["competitor · Rival Radar", "Canonical Brand Filter", "Matches normalized rival brands and isolates rival SKUs from own-brand product codes."],
+        zh: ["competitor · 竞品雷达", "标准品牌过滤", "按归一化后的竞品品牌过滤动态与价格，并彻底隔离竞品型号避免与本品撞号。"]
+      },
+      "agent-creative": {
+        en: ["hooks / storyboard / templates", "Specialist Modules", "Triggered by /brief or explicit creative cues without hijacking factual lookups."],
+        zh: ["hooks / storyboard / templates", "专职协作模块", "在 /brief 或明确创意指令下激活，不会污染普通产品/数据查询。"]
+      },
+      "ui-clarify": {
+        en: ["clarify Branch", "Ambiguous SKU Flow", "When a shorthand like '500' or fullwidth '５００' matches multiple own SKUs, renders candidate buttons and performs NFKC-safe replacement."],
+        zh: ["clarify · 歧义澄清分支", "模糊型号处理", "输入 500 或全角 ５００ 命中多个本品型号时，弹出候选按钮并用 NFKC 安全替换重查，杜绝死循环。"]
+      },
+      "ui-report": {
+        en: ["review Report Card", "Grounded Multi-Agent Output", "Combines verified rows from each triggered module with source links and explicit gap notes."],
+        zh: ["review · 综合报告卡片", "多模块真实证据汇总", "整合各模块查到的真实记录，附带原文来源与缺口提醒，零编造。"]
+      },
+      "ui-direct": {
+        en: ["direct View & On-Demand Offline Export", "src/lazy-loader.js", "Renders single-module hits immediately; assembles a standalone offline HTML bundle ONLY when the user clicks Download."],
+        zh: ["direct 直达 & 按需离线导出", "src/lazy-loader.js", "单领域查询直接返回命中列表；离线单文件 HTML 仅在用户点击下载时实时组装，彻底释放首页体积。"]
+      }
+    };
+
+    const EXAMPLES = [
+      {
+        label: "NX500P creator brief",
+        nodes: ["input-cmd", "tier3", "schema", "agent-catalog", "agent-content", "agent-creative", "ui-report"],
+        summaryEn: "Detects own SKU NX500P + brief intent -> orchestrates catalog + content + hooks/storyboard into a unified review card.",
+        summaryZh: "识别本品型号 NX500P + 简报意图 → 并行调度产品规格、历史素材与开场/分镜模块 → 输出综合简报卡片。",
+        json: {
+          engine: "fallback-rules",
+          agents: ["catalog", "content", "hooks", "storyboard"],
+          models: ["NX500P"], brands: [], channels: [],
+          exclude: { brands: [], channels: [], models: [], video: false },
+          dateRange: null, brief: true, unclear: []
+        }
+      },
+      {
+        label: "Peak-Line report",
+        nodes: ["input-chat", "tier3", "schema", "agent-competitor", "ui-report"],
+        summaryEn: "Normalizes hyphenated 'Peak-Line' -> canonical 'PeakLine' -> routes directly to competitor radar with zero mismatch.",
+        summaryZh: "将带连字符的 Peak-Line 归一化为标准名 PeakLine → 精准路由给竞品雷达并命中记录。",
+        json: {
+          engine: "fallback-rules",
+          agents: ["competitor"],
+          models: [], brands: ["PeakLine"], channels: [],
+          exclude: { brands: [], channels: [], models: [], video: false },
+          dateRange: null, brief: false, unclear: []
+        }
+      },
+      {
+        label: "2026年2月视频",
+        nodes: ["input-chat", "tier3", "schema", "agent-content", "ui-report"],
+        summaryEn: "Parses Chinese year-month BEFORE CJK spacing -> exact range 2026-02-01..2026-02-28 with video=true.",
+        summaryZh: "在插空格前先行解析中文年月 → 精准锁定 2026-02-01 ~ 2026-02-28 且限定 video=true。",
+        json: {
+          engine: "fallback-rules",
+          agents: ["content"],
+          models: [], brands: [], channels: [],
+          exclude: { brands: [], channels: [], models: [], video: false },
+          dateRange: ["2026-02-01", "2026-02-28"], video: true, unclear: []
+        }
+      },
+      {
+        label: "ApexSound Aero E-420",
+        nodes: ["input-cmd", "tier3", "schema", "agent-competitor", "ui-direct"],
+        summaryEn: "Competitor SKU isolation recognizes Aero E-420 as a rival SKU (no collision with own LX420, no false clarify).",
+        summaryZh: "竞品 SKU 隔离规则识别出 Aero E-420 属于竞品（不误撞本品 LX420，也不触发误澄清）→ 直达竞品雷达。",
+        json: {
+          engine: "fallback-rules",
+          agents: ["competitor"],
+          models: [], brands: ["ApexSound"], channels: [],
+          exclude: { brands: [], channels: [], models: [], video: false },
+          dateRange: null, brief: false, unclear: []
+        }
+      },
+      {
+        label: "no video NX500P",
+        nodes: ["input-chat", "tier3", "schema", "agent-catalog", "ui-report"],
+        summaryEn: "Phrase-level negation isolates 'video' into exclude without swallowing 'NX500P' -> returns catalog specs only.",
+        summaryZh: "短语级否定拆分只排除 video，不吞噬后面的 NX500P → 仅调用 catalog 返回产品参数并标注排除视频。",
+        json: {
+          engine: "fallback-rules",
+          agents: ["catalog"],
+          models: ["NX500P"], brands: [], channels: [],
+          exclude: { brands: [], channels: [], models: [], video: true },
+          dateRange: null, brief: false, unclear: []
+        }
+      },
+      {
+        label: "５００ (Fullwidth Clarify)",
+        nodes: ["input-cmd", "tier3", "schema", "ui-clarify"],
+        summaryEn: "NFKC normalizes fullwidth '５００' -> '500', detects candidates [NX500P, NX500], enters clarify branch safely.",
+        summaryZh: "NFKC 转为 500 后发现命中多个本品候选 [NX500P, NX500] → 进入 clarify 分支并支持安全替换重查。",
+        json: {
+          engine: "fallback-rules",
+          agents: [],
+          models: [], brands: [], channels: [],
+          exclude: { brands: [], channels: [], models: [], video: false },
+          dateRange: null, unclear: [{ raw: "500", matches: ["NX500P", "NX500"] }]
+        }
+      }
+    ];
+
+    let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+    let activeExample = -1;
+    let selectedNode = null;
+
+    const allNodes = [...document.querySelectorAll("[data-node]")];
+    const exampleBar = document.getElementById("exampleBar");
+    const traceBox = document.getElementById("traceBox");
+    const jsonPreview = document.getElementById("jsonPreview");
+    const inspTitle = document.getElementById("inspTitle");
+    const inspTag = document.getElementById("inspTag");
+    const inspBody = document.getElementById("inspBody");
+
+    function renderText() {
+      const c = COPY[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      document.getElementById("i-eyebrow").textContent = c.eyebrow;
+      document.getElementById("i-title").textContent = c.title;
+      document.getElementById("i-sub").innerHTML = c.sub;
+      document.getElementById("resetBtn").textContent = c.reset;
+      document.getElementById("i-try").textContent = c.tryLabel;
+      document.getElementById("i-l1").textContent = c.l1;
+      document.getElementById("i-l2").textContent = c.l2;
+      document.getElementById("i-l3").textContent = c.l3;
+      document.getElementById("i-l4").textContent = c.l4;
+      document.getElementById("i-l5").textContent = c.l5;
+      document.querySelectorAll("[data-t]").forEach((el) => {
+        const key = el.getAttribute("data-t");
+        if (c[key]) el.textContent = c[key];
+      });
+      if (selectedNode && NODE_INFO[selectedNode]) {
+        const [t, tag, body] = NODE_INFO[selectedNode][lang];
+        inspTitle.textContent = t;
+        inspTag.textContent = tag;
+        inspBody.textContent = body;
+      } else {
+        inspTitle.textContent = c.defaultInspTitle;
+        inspTag.textContent = "Architecture Overview";
+        inspBody.textContent = c.defaultInspBody;
+      }
+      if (activeExample >= 0) applyExample(activeExample);
+    }
+
+    function clearHighlight() {
+      activeExample = -1;
+      allNodes.forEach((n) => n.classList.remove("active", "dim"));
+      [...exampleBar.children].forEach((b) => b.classList.remove("active"));
+      traceBox.classList.remove("show");
+    }
+
+    function applyExample(idx) {
+      activeExample = idx;
+      const ex = EXAMPLES[idx];
+      [...exampleBar.children].forEach((b, i) => b.classList.toggle("active", i === idx));
+      allNodes.forEach((n) => {
+        const hit = ex.nodes.includes(n.dataset.node);
+        n.classList.toggle("active", hit);
+        n.classList.toggle("dim", !hit);
+      });
+      traceBox.classList.add("show");
+      traceBox.innerHTML =
+        `<strong style="color:var(--primary)">${COPY[lang].tracePrefix}${ex.label}</strong>` +
+        `<span>${lang === "zh" ? ex.summaryZh : ex.summaryEn}</span>`;
+      jsonPreview.textContent = JSON.stringify(ex.json, null, 2);
+    }
+
+    EXAMPLES.forEach((ex, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn";
+      btn.textContent = ex.label;
+      btn.onclick = () => (activeExample === i ? clearHighlight() : applyExample(i));
+      exampleBar.appendChild(btn);
+    });
+
+    allNodes.forEach((el) => {
+      el.addEventListener("click", () => {
+        selectedNode = el.dataset.node;
+        allNodes.forEach((n) => n.classList.remove("active"));
+        el.classList.add("active");
+        renderText();
+      });
+    });
+
+    document.getElementById("langBtn").onclick = () => {
+      lang = lang === "zh" ? "en" : "zh";
+      renderText();
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      selectedNode = null;
+      clearHighlight();
+      renderText();
+    };
+
+    renderText();
+  </script>
+</body>
+</html>
