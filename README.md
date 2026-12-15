@@ -188,6 +188,18 @@ When you want edge LLM parsing on mobile without client-side downloads:
 
 ---
 
+## Open-Source Credits & References
+
+All core modules in this repository (`src/fallback-rules.js`, `src/schema.js`, `src/ember-nlu.js`, and `src/lazy-loader.js`) were written and iteratively refined from scratch for bilingual static workspaces (including the deterministic guard, `2500ms` timeout circuit breaker, negation splitter, rival SKU isolation, and on-demand offline bundler).
+
+GitHub open-source projects directly integrated or referenced conceptually:
+
+- **Optional Browser Runtime / Standard**
+  - [huggingface/transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0) — Optional Tier 2B in-browser ONNX inference runtime loaded dynamically on demand.
+  - [webmachinelearning/prompt-api](https://github.com/webmachinelearning/prompt-api) — Browser Built-in AI (`window.LanguageModel`) specification probed in Tier 2A.
+- **Architectural Inspiration**
+  - [aurelio-labs/semantic-router](https://github.com/aurelio-labs/semantic-router) (MIT) — Inspiration for fast embedding-based intent routing instead of free-form LLM generation.
+
 ## Privacy & Sanitization Note
 
 All sample products (`NX500P`, `LX420`), brand names (`NovaGear`, `PeakLine`, `ApexSound`), and demo records in this repository are **100% fictional** and created strictly to demonstrate the architecture and test suite.

@@ -187,6 +187,18 @@ const smartPlan = await nlu.parse("/brief NX500P camping");
 
 ---
 
+## 开源依赖与参考致谢
+
+本仓库的核心模块（`src/fallback-rules.js`、`src/schema.js`、`src/ember-nlu.js`、`src/lazy-loader.js`）均为面向双语纯静态工作台自主编写并实战调优（包括 0ms 确定性守卫、`2500ms` 超时熔断、短语级否定拆分、竞品 SKU 隔离与按需离线打包）。
+
+实际接入或思路参考的 GitHub 开源项目：
+
+- **可选浏览器推理运行时 / 标准接口**
+  - [huggingface/transformers.js](https://github.com/huggingface/transformers.js)（Apache-2.0）—— Tier 2B 按需动态加载的浏览器端 ONNX 语义推理运行时。
+  - [webmachinelearning/prompt-api](https://github.com/webmachinelearning/prompt-api) —— Tier 2A 探测的浏览器内置 AI（`window.LanguageModel`）标准接口提案。
+- **架构思路参考**
+  - [aurelio-labs/semantic-router](https://github.com/aurelio-labs/semantic-router)（MIT）—— 参考了“用向量相似度做高速意图路由、而非让大模型自由生成”的设计思路。
+
 ## 脱敏说明
 
 本仓库中的所有产品型号（`NX500P`、`LX420` 等）、品牌名称（`NovaGear`、`PeakLine`、`ApexSound` 等）与示例数据均为 **100% 虚构**，仅用于演示框架结构与自动化测试，不包含任何真实商业数据。
