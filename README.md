@@ -13,6 +13,8 @@ English | [简体中文](./README.zh-CN.md)
 > **Try Online (GitHub Pages)**:
 > - [Interactive NLU Playground (`demo/`)](https://jianuowang01-cmd.github.io/ember-nlu-kit/demo/)
 > - [Interactive 5-Layer Architecture Visualizer (`docs/architecture.html`)](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)
+>
+> **What's New in `v1.1`**: Isolated Chrome Built-in AI queries via `session.clone()` + `destroy()` to prevent cross-turn bleed, defaulted Tier 2B `enableBrowserSemantic` to `false` (opt-in via `window.EMBER_NLU_CONFIG` to avoid cold-start timeouts), tightened `_headers` for `/config.js` & `/src/*`, and expanded regression tests to 16 checks. *(Previous `v1.0` preserved via Git Tag.)*
 
 ---
 

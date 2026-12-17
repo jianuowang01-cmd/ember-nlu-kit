@@ -9,6 +9,8 @@
 import { createEmberNLU } from "../src/ember-nlu.js";
 import { sanitizePlan, replaceUnclearToken, brandKey } from "../src/schema.js";
 import { buildOfflineHtml } from "../src/lazy-loader.js";
+import { tryChromeBuiltInAI } from "../src/semantic-router.js";
+import { getEmberConfig } from "../config.js";
 import { DEMO_DOMAIN } from "../examples/demo-domain.js";
 
 const fixedNow = new Date("2026-03-15T12:00:00Z");
@@ -153,6 +155,44 @@ test("14. On-demand offline HTML packager safely escapes closing tags", () => {
   assert(!html.includes("</script><img"), "must escape '<' inside JSON script block");
   assert(html.includes("\\u003c/script>"), "escaped sequence present");
 });
+
+test("15. Tier 2B browser semantic model defaults to opt-in (false)", () => {
+  assert(getEmberConfig().enableBrowserSemantic === false, "enableBrowserSemantic should default to false");
+});
+
+// Async test 16: Chrome Built-in AI isolates per-query sessions via clone() + destroy()
+try {
+  let cloned = 0;
+  let destroyed = 0;
+  globalThis.window = {
+    LanguageModel: {
+      availability: async () => "available",
+      create: async () => ({
+        clone: async () => {
+          cloned += 1;
+          return {
+            prompt: async () => '{"agents":["catalog"]}',
+            destroy() {
+              destroyed += 1;
+            }
+          };
+        }
+      })
+    }
+  };
+  const r1 = await tryChromeBuiltInAI("check specs", { enableChromeBuiltInAI: true }, DEMO_DOMAIN);
+  const r2 = await tryChromeBuiltInAI("check price", { enableChromeBuiltInAI: true }, DEMO_DOMAIN);
+  assertEq(r1?.agents, ["catalog"], "first isolated prompt");
+  assertEq(r2?.agents, ["catalog"], "second isolated prompt");
+  assert(cloned === 2 && destroyed === 2, `expected 2 cloned & 2 destroyed sessions, got ${cloned}/${destroyed}`);
+  passed += 1;
+  console.log("PASS  16. Chrome Built-in AI clones & destroys an isolated session per query");
+} catch (err) {
+  failed += 1;
+  console.error(`FAIL  16. Chrome Built-in AI session isolation\n      ${err.message}`);
+} finally {
+  delete globalThis.window;
+}
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed`);
 if (failed > 0 && typeof process !== "undefined") process.exit(1);

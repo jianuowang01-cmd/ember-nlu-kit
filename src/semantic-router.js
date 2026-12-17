@@ -65,9 +65,17 @@ export async function tryChromeBuiltInAI(query, config, domain = {}) {
         systemPrompt: buildSystemPrompt(domain)
       });
     }
-    const session = await chromeSessionPromise;
+    const baseSession = await chromeSessionPromise;
+    // Clone an isolated session per query when supported so prior turns never bleed
+    // into subsequent NLU classifications or exhaust the context window.
+    const isolated = typeof baseSession.clone === "function" ? await baseSession.clone() : baseSession;
     const today = new Date().toISOString().slice(0, 10);
-    const raw = await session.prompt(`Today is ${today}. User query: ${query}`);
+    let raw;
+    try {
+      raw = await isolated.prompt(`Today is ${today}. User query: ${query}`);
+    } finally {
+      if (isolated !== baseSession) isolated.destroy?.();
+    }
     const cleaned = String(raw || "").trim().replace(/^```(?:json)?\s*|\s*```$/gi, "");
     const start = cleaned.indexOf("{");
     const end = cleaned.lastIndexOf("}");

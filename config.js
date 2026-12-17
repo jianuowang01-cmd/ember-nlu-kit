@@ -20,9 +20,10 @@ export const EMBER_CONFIG = {
   // Tier 2A: Probe Chrome Built-in AI (window.LanguageModel) when available
   enableChromeBuiltInAI: true,
 
-  // Tier 2B: Load open-source multilingual embeddings on demand (MIT licensed, cached in browser)
-  // Tip: Keep warmup disabled on initial page load so first paint stays instant.
-  enableBrowserSemantic: true,
+  // Tier 2B: Open-source multilingual embeddings (45-110 MB on cold fetch, MIT licensed).
+  // Defaults to false so static sites never trigger surprise cold-start downloads or timeouts;
+  // opt in via window.EMBER_NLU_CONFIG = { enableBrowserSemantic: true } or host under "/models/".
+  enableBrowserSemantic: false,
 
   // Multilingual embedding model ID (supports Chinese/English cross-lingual matching)
   semanticModelId: "Xenova/multilingual-e5-small",

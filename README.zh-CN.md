@@ -13,6 +13,8 @@
 > **在线体验（GitHub Pages）**：
 > - [交互式 NLU 试验台（`demo/`）](https://jianuowang01-cmd.github.io/ember-nlu-kit/demo/)
 > - [五层交互式架构可视化页（`docs/architecture.html`）](https://jianuowang01-cmd.github.io/ember-nlu-kit/docs/architecture.html)
+>
+> **`v1.1` 更新概要**：修复 Chrome 内置 AI 单 Session 复用串话问题（改为按次 `clone()` + `destroy()`）；将 Tier 2B 浏览器语义模型默认改为 `false`（支持通过 `window.EMBER_NLU_CONFIG` 显式开启，避免冷启动超时与流量消耗）；修正 `_headers` 补全 `/config.js` 与 `/src/*` 校验头；自动化回归测试扩展至 16 项。*（旧版 `v1.0` 已通过 Git Tag 永久留存。）*
 
 ---
 
